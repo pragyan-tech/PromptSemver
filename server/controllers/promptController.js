@@ -9,7 +9,7 @@ import {
 import PromptTestCase from "../models/PromptTestCase.js";
 
 const createPrompt = async (req, res) => {
-    const { title, identifier, description, tags, content } = req.body;
+    const { title, identifier, description, tags, content } = req.body || {};
 
     if (
         typeof title !== "string" ||
@@ -46,13 +46,31 @@ const createPrompt = async (req, res) => {
 
     if (
         tags !== undefined &&
-        (!Array.isArray(tags) || !tags.every(tag => typeof tag === "string"))
+        (!Array.isArray(tags) ||
+        !tags.every(tag => typeof tag === "string" && tag.trim()))
     ) {
         return res.status(400).json({
             success: false,
-            message: "Tags must be an array of strings"
+            message: "Tags must be an array of non-empty strings"
         });
     }
+
+    if (
+        title.trim().length > 100 ||
+        identifier.trim().length > 100 ||
+        content.trim().length > 10000 ||
+        (description && description.trim().length > 500) ||
+        (tags && (
+            tags.length > 20 ||
+            tags.some(tag => tag.trim().length > 50)
+        ))
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Input exceeds the allowed size limits"
+        });
+    }
+
 
     const session = await mongoose.startSession();
 
@@ -163,7 +181,7 @@ const getPromptById = async (req, res) => {
 const updatePrompt = async (req, res) => {
     try {
         const { id } = req.params;
-        const { title, description, tags } = req.body;
+        const { title, description, tags } = req.body || {};
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
@@ -199,11 +217,26 @@ const updatePrompt = async (req, res) => {
 
         if (
             tags !== undefined &&
-            (!Array.isArray(tags) || !tags.every(tag => typeof tag === "string"))
+            (!Array.isArray(tags) ||
+                !tags.every(tag => typeof tag === "string" && tag.trim()))
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Tags must be an array of strings"
+                message: "Tags must be an array of non-empty strings"
+            });
+        }
+
+        if (
+            (title !== undefined && title.trim().length > 100) ||
+            (description !== undefined && description.trim().length > 500) ||
+            (tags !== undefined && (
+                tags.length > 20 ||
+                tags.some(tag => tag.trim().length > 50)
+            ))
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Input exceeds the allowed size limits"
             });
         }
 
@@ -306,7 +339,7 @@ const createPromptVersion = async (req, res) => {
 
     try {
         const { id } = req.params;
-        const { content, changeType, changelog } = req.body;
+        const { content, changeType, changelog } = req.body || {};
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
@@ -333,6 +366,13 @@ const createPromptVersion = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Changelog must be a string"
+            });
+        }
+
+        if (content.trim().length > 10000 ||(changelog && changelog.trim().length > 500)) {
+            return res.status(400).json({
+                success: false,
+                message: "Input exceeds the allowed size limits"
             });
         }
 
