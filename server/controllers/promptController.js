@@ -43,7 +43,6 @@ const createPrompt = async (req, res) => {
             message: "Description must be a string"
         });
     }
-
     if (
         tags !== undefined &&
         (!Array.isArray(tags) ||
@@ -54,7 +53,6 @@ const createPrompt = async (req, res) => {
             message: "Tags must be an array of non-empty strings"
         });
     }
-
     if (
         title.trim().length > 100 ||
         identifier.trim().length > 100 ||
@@ -70,8 +68,6 @@ const createPrompt = async (req, res) => {
             message: "Input exceeds the allowed size limits"
         });
     }
-
-
     const session = await mongoose.startSession();
 
     try {
@@ -249,7 +245,7 @@ const updatePrompt = async (req, res) => {
         const prompt = await Prompt.findByIdAndUpdate(
             id,
             updates,
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         if (!prompt) {

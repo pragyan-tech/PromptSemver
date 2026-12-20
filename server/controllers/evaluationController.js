@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { runEvaluation } from "../services/evaluationService.js";
+import Evaluation from "../models/Evaluation.js";
 
 const evaluatePrompt = async (req, res) => {
     try {
@@ -60,4 +61,33 @@ const evaluatePrompt = async (req, res) => {
     }
 };
 
-export { evaluatePrompt };
+const getEvaluationHistory = async (req, res) => {
+    try {
+        const { promptId } = req.params;
+
+        if (!mongoose.isValidObjectId(promptId)) {
+            return res.status(400).json({
+                message: "Invalid prompt ID"
+            });
+        }
+
+        const evaluations = await Evaluation.find({
+            prompt: promptId
+        })
+            .sort({ createdAt: -1 })
+            .limit(50);
+
+        return res.status(200).json({
+            evaluations
+        });
+
+    } catch (error) {
+        console.error("Evaluation history error:", error);
+
+        return res.status(500).json({
+            message: "Failed to fetch evaluation history"
+        });
+    }
+};
+
+export { evaluatePrompt , getEvaluationHistory };

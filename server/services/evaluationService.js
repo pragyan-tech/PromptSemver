@@ -111,6 +111,7 @@ const runEvaluation = async (promptId, version) => {
                 expectedBehavior: testCase.expectedBehavior,
                 generatedOutput,
                 passed: evaluation.passed,
+                status: evaluation.passed ? "PASSED" : "FAILED",
                 explanation: evaluation.explanation
             });
 
@@ -126,13 +127,22 @@ const runEvaluation = async (promptId, version) => {
                 expectedBehavior: testCase.expectedBehavior,
                 generatedOutput,
                 passed: false,
+                status: "ERROR",
                 explanation: `Evaluation could not be completed: ${error.message}`
             });
         }
     }
 
     const passedTests = results.filter(
-        result => result.passed
+    result => result.status === "PASSED"
+    ).length;
+
+    const failedTests = results.filter(
+    result => result.status === "FAILED"
+    ).length;
+
+    const errorTests = results.filter(
+    result => result.status === "ERROR"
     ).length;
 
     const evaluationRecord = await Evaluation.create({
@@ -142,7 +152,8 @@ const runEvaluation = async (promptId, version) => {
         results,
         totalTests: results.length,
         passedTests,
-        failedTests: results.length - passedTests
+        failedTests,
+        errorTests
     });
 
     return evaluationRecord;

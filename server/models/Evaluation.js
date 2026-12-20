@@ -39,6 +39,10 @@ const evaluationSchema = new mongoose.Schema(
                     type: Boolean,
                     default: false
                 },
+                status: {
+                    type: String,
+                    enum: ["PASSED", "FAILED", "ERROR"]
+                },
                 explanation: {
                     type: String,
                     default: ""
@@ -54,6 +58,10 @@ const evaluationSchema = new mongoose.Schema(
             default: 0
         },
         failedTests: {
+            type: Number,
+            default: 0
+        },
+        errorTests: {
             type: Number,
             default: 0
         }
