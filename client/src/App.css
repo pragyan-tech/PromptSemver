@@ -1276,3 +1276,27 @@ tbody tr:hover {
     color: #777;
     font-size: 13px;
 }
+
+.evaluation-status {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 4px 9px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.evaluation-status.passed {
+    color: #168b78;
+    background: #e4f5ef;
+}
+
+.evaluation-status.failed {
+    color: #c65353;
+    background: #fdeaea;
+}
+
+.evaluation-status.error {
+    color: #b7791f;
+    background: #fff3d6;
+}

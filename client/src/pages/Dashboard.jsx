@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import {
     FileText,
     CheckCircle2,
+    XCircle,
+    AlertTriangle,
     GitBranch,
     FlaskConical,
     Plus,
@@ -12,13 +14,20 @@ import {
 import {
     getPrompts,
     getPromptVersions,
-    getTestCases
+    getTestCases,
+    getEvaluationHistory
 } from "../services/api";
 
 const Dashboard = () => {
     const navigate = useNavigate();
 
     const [prompts, setPrompts] = useState([]);
+    const [latestEvaluation, setLatestEvaluation] = useState(null);
+    const getEvaluationStatus = (evaluation) => {
+        if (evaluation.errorTests > 0) return "ERROR";
+        if (evaluation.failedTests > 0) return "FAILED";
+        return "PASSED";
+    };
     const [stats, setStats] = useState({
         prompts: 0,
         evaluations: 0,
@@ -38,28 +47,44 @@ const Dashboard = () => {
 
                 const details = await Promise.all(
                     promptList.map(async (prompt) => {
-                        const [versions, testCases] = await Promise.all([
+                        const [versions, testCases, evaluations] = await Promise.all([
                             getPromptVersions(prompt._id),
-                            getTestCases(prompt._id)
-                        ]);
+                            getTestCases(prompt._id),
+                            getEvaluationHistory(prompt._id)
+                    ]);
 
                         return {
                             versions: versions.data?.length || 0,
-                            testCases: testCases.data?.length || 0
+                            testCases: testCases.data?.length || 0,
+                            evaluations: evaluations.evaluations || [],
+                            promptTitle: prompt.title
                         };
                     })
                 );
 
+                const allEvaluations = details.flatMap((item) =>
+                    item.evaluations.map((evaluation) => ({
+                    ...evaluation,
+                    promptTitle: item.promptTitle
+                }))
+            );
+
+                allEvaluations.sort(
+                    (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+                );
+
+                setLatestEvaluation(allEvaluations[0] || null);
+
                 setStats({
                     prompts: promptList.length,
-                    evaluations: 0,
+                    evaluations: allEvaluations.length,
                     versions: details.reduce(
                         (total, item) => total + item.versions,
-                        0
+                    0
                     ),
                     testCases: details.reduce(
                         (total, item) => total + item.testCases,
-                        0
+                    0
                     )
                 });
             } catch (err) {
@@ -81,7 +106,7 @@ const Dashboard = () => {
         },
         {
             label: "Evaluations",
-            value: "—",
+            value: stats.evaluations,
             icon: CheckCircle2,
             color: "yellow"
         },
@@ -220,6 +245,29 @@ const Dashboard = () => {
                             <h3>Latest evaluation</h3>
                         </div>
 
+                        {latestEvaluation ? (
+                        <div className="evaluation-empty">
+                            <div className="evaluation-icon">
+                                {getEvaluationStatus(latestEvaluation) === "PASSED" ? (
+                                    <CheckCircle2 size={28} />
+                                ) : getEvaluationStatus(latestEvaluation) === "FAILED" ? (
+                                    <XCircle size={28} />
+                                ) : (
+                                    <AlertTriangle size={28} />
+                    )}
+                            </div>
+                            <div>
+                                <strong>{latestEvaluation.promptTitle}</strong>
+                                <span className={`evaluation-status ${getEvaluationStatus(latestEvaluation).toLowerCase()}`}>
+                                    {getEvaluationStatus(latestEvaluation)}
+                                </span>
+                                <p>
+                                    Version {latestEvaluation.version} ·{" "}
+                                    {latestEvaluation.passedTests}/{latestEvaluation.totalTests} tests passed
+                                </p>
+                            </div>
+                        </div>
+                    ) : (
                         <div className="evaluation-empty">
                             <div className="evaluation-icon">
                                 <CheckCircle2 size={28} />
@@ -229,32 +277,33 @@ const Dashboard = () => {
                                 <p>Your evaluation results will appear here.</p>
                             </div>
                         </div>
-                    </section>
+                    )}
+                </section>
 
-                    <section className="panel quick-actions">
-                        <div className="panel-header">
-                            <h3>Quick actions</h3>
-                        </div>
+                <section className="panel quick-actions">
+                    <div className="panel-header">
+                        <h3>Quick actions</h3>
+                    </div>
 
-                        <button onClick={() => navigate("/prompts/new")}>
-                            <Plus size={17} />
-                            Create new prompt
-                        </button>
+                    <button onClick={() => navigate("/prompts/new")}>
+                        <Plus size={17} />
+                        Create new prompt
+                    </button>
 
-                        <button onClick={() => navigate("/evaluations")}>
-                            <Play size={17} />
-                            Run evaluation
-                        </button>
+                    <button onClick={() => navigate("/evaluations")}>
+                        <Play size={17} />
+                        Run evaluation
+                    </button>
 
-                        <button onClick={() => navigate("/test-cases")}>
-                            <FlaskConical size={17} />
-                            Add test case
-                        </button>
-                    </section>
-                </aside>
-            </div>
+                    <button onClick={() => navigate("/test-cases")}>
+                        <FlaskConical size={17} />
+                        Add test case
+                    </button>
+                </section>
+            </aside>
         </div>
-    );
+    </div>
+);
 };
 
 export default Dashboard;
