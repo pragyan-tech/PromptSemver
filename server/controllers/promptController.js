@@ -6,6 +6,7 @@ import {
     parseVersion,
     compareVersions
 } from "../services/semanticVersionService.js";
+import PromptTestCase from "../models/PromptTestCase.js";
 
 const createPrompt = async (req, res) => {
     const { title, identifier, description, tags, content } = req.body;
@@ -266,6 +267,8 @@ const deletePrompt = async (req, res) => {
                 { prompt: id },
                 { session }
             );
+
+            await PromptTestCase.deleteMany({ prompt: id }, { session });
 
             await Prompt.deleteOne(
                 { _id: id },
