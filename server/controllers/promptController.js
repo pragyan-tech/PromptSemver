@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 import Prompt from "../models/Prompt.js";
 import PromptVersion from "../models/PromptVersion.js";
+import {
+    incrementVersion,
+    parseVersion,
+    compareVersions
+} from "../services/semanticVersionService.js";
 
 const createPrompt = async (req, res) => {
     const { title, identifier, description, tags, content } = req.body;
@@ -54,16 +59,6 @@ const createPrompt = async (req, res) => {
         let prompt;
 
         await session.withTransaction(async () => {
-            const existingPrompt = await Prompt.findOne({
-                identifier: normalizedIdentifier
-            }).session(session);
-
-            if (existingPrompt) {
-                const error = new Error("DUPLICATE_IDENTIFIER");
-                error.code = 11000;
-                throw error;
-            }
-
             [prompt] = await Prompt.create(
                 [{
                     title: title.trim(),
@@ -303,4 +298,154 @@ const deletePrompt = async (req, res) => {
     }
 };
 
-export { createPrompt, getPrompts, getPromptById, updatePrompt, deletePrompt };
+const createPromptVersion = async (req, res) => {
+    const session = await mongoose.startSession();
+
+    try {
+        const { id } = req.params;
+        const { content, changeType, changelog } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid prompt ID"
+            });
+        }
+
+        if (typeof content !== "string" || !content.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Prompt content is required"
+            });
+        }
+
+        if (!["PATCH", "MINOR", "MAJOR"].includes(changeType)) {
+            return res.status(400).json({
+                success: false,
+                message: "Change type must be PATCH, MINOR or MAJOR"
+            });
+        }
+
+        if (changelog !== undefined && typeof changelog !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Changelog must be a string"
+            });
+        }
+
+        let newVersion;
+
+        await session.withTransaction(async () => {
+            const prompt = await Prompt.findById(id).session(session);
+
+            if (!prompt) {
+                const error = new Error("PROMPT_NOT_FOUND");
+                error.code = "PROMPT_NOT_FOUND";
+                throw error;
+            }
+
+            try {
+                parseVersion(prompt.latestVersion);
+            } catch {
+                const error = new Error("Stored prompt version is invalid");
+                error.code = "INVALID_STORED_VERSION";
+                throw error;
+            }
+
+            newVersion = incrementVersion(prompt.latestVersion, changeType);
+
+            await PromptVersion.create(
+                [{
+                    prompt: prompt._id,
+                    version: newVersion,
+                    content: content.trim(),
+                    changeType,
+                    changelog: changelog?.trim() || ""
+                }],
+                { session }
+            );
+
+            prompt.latestVersion = newVersion;
+            await prompt.save({ session });
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "New prompt version created successfully",
+            data: {
+                version: newVersion
+            }
+        });
+    } catch (error) {
+        if (error.code === "PROMPT_NOT_FOUND") {
+            return res.status(404).json({
+            success: false,
+            message: "Prompt not found"
+        });
+    }
+     if (error.code === "INVALID_STORED_VERSION") {
+        return res.status(500).json({
+            success: false,
+            message: "Stored prompt version is invalid"
+        });
+    }
+
+    if (error.code === 11000) {
+        return res.status(409).json({
+            success: false,
+            message: "This prompt version already exists"
+        });
+    }
+
+        console.error("Create prompt version error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to create prompt version"
+        });
+    } finally {
+        await session.endSession();
+    }
+};
+
+const getPromptVersions = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid prompt ID"
+            });
+        }
+
+        const prompt = await Prompt.findById(id);
+
+        if (!prompt) {
+            return res.status(404).json({
+                success: false,
+                message: "Prompt not found"
+            });
+        }
+
+        const versions = await PromptVersion.find({ prompt: id });
+
+        versions.sort((a, b) => compareVersions(b.version, a.version));
+
+        return res.status(200).json({
+            success: true,
+            count: versions.length,
+            data: versions
+        });
+    } catch (error) {
+        console.error("Get prompt versions error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve prompt versions"
+        });
+    }
+};
+
+
+export { createPrompt, getPrompts, getPromptById, updatePrompt, deletePrompt, createPromptVersion, getPromptVersions };

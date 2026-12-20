@@ -1,12 +1,9 @@
 const parseVersion = (version) => {
-    const parts = version.split(".").map(Number);
-
-    if (
-        parts.length !== 3 ||
-        parts.some(part => !Number.isInteger(part) || part < 0)
-    ) {
+    if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
         throw new Error("Invalid semantic version");
     }
+
+    const parts = version.split(".").map(Number);
 
     return {
         major: parts[0],
